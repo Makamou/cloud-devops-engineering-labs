@@ -1,0 +1,23 @@
+# Local operating-system and editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+
+# Credentials and local configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+id_rsa*
+id_ed25519*
+
+# Temporary and generated files
+*.log
+*.tmp
+__pycache__/
+.pytest_cache/
+.venv/
+node_modules/
