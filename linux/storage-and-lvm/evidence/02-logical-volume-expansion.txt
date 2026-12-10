@@ -1,0 +1,15 @@
+$ sudo lvextend -L 18G /dev/vg_training/lv_data
+
+Size of logical volume vg_training/lv_data changed from 15.00 GiB (3840 extents) to 18.00 GiB (4608 extents).
+Logical volume vg_training/lv_data successfully resized.
+
+$ sudo lvs
+LV      VG          Attr       LSize
+home    rlm         -wi-ao----  19.18g
+root    rlm         -wi-ao---- <39.29g
+swap    rlm         -wi-ao----  <3.94g
+lv_data vg_training -wi-ao----  18.00g
+
+$ df -hT /mnt/lvm-training/
+Filesystem                      Type Size Used Avail Use% Mounted on
+/dev/mapper/vg_training-lv_data xfs   15G  140M  15G   1% /mnt/lvm-training

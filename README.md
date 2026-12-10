@@ -20,7 +20,7 @@ This work supports preparation for Cloud/DevOps and Linux administration roles. 
 
 | Area | Lab | Status |
 | --- | --- | --- |
-| Linux storage | [LVM, volume expansion, and persistent mounts](linux/storage-and-lvm/README.md) | Documented from training; final filesystem growth verification pending |
+| Linux storage | [LVM, XFS growth, and persistent mounts](linux/storage-and-lvm/README.md) | Complete (2026-12-09): LV extended 15 → 18 GiB and XFS grown, verified with `vgs`, `lvs`, `df -hT`; selected terminal excerpts included as evidence |
 | Linux memory | Swap management | Training in progress; write-up pending |
 | Docker | Containers | Planned |
 | Ansible | Configuration management | Planned |
@@ -46,6 +46,5 @@ Before publishing logs or screenshots, remove passwords, tokens, private keys, p
 
 ## Next milestones
 
-- Confirm the XFS filesystem size following the logical-volume expansion to 15 GiB.
 - Complete and document the swap-management practical.
 - Add sanitized evidence and diagrams as labs are verified.
