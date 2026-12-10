@@ -1,6 +1,6 @@
 # Evidence
 
-Authentic terminal excerpts from the lab run on 2026-12-09 (Rocky Linux 9.8 VM), with normalized formatting. The files are **selected excerpts, not a complete transcript**. Formatting was normalized only for alignment (the `xfs_growfs` column layout and one truncated mount-point field restored from the original terminal output); no technical values were changed. No hostnames or other identifying data appear in them, so no redaction was needed. They contain no timestamps; none are claimed.
+Authentic terminal excerpts from the lab run on 2026-12-09 (Rocky Linux 9.8 VM), with normalized formatting. The files are **selected excerpts, not a complete transcript**. Formatting was normalized only for alignment (the `xfs_growfs` column layout and one truncated mount-point field restored from the original terminal output); no technical values were changed. The `lvs` excerpts show only the `LV`, `VG`, `Attr` and `LSize` columns; unrelated columns were omitted, and further unrelated output may also have been omitted. No hostnames or other identifying data appear in them, so no redaction was needed. They contain no timestamps; none are claimed.
 
 | File | Shows |
 | --- | --- |

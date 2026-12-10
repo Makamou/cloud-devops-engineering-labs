@@ -21,7 +21,16 @@ df -hT /mnt/lvm-training
 
 Stop if the mount point is not the expected LV, or the filesystem is not XFS.
 
-If the VG lacks free space, add a disk. **`pvcreate` destroys existing data on the device.** Confirm the device is the new, empty one (`lsblk -f` shows no filesystem or mount):
+If the VG lacks free space, add a disk. **`pvcreate` destroys existing data on the device.** An empty `FSTYPE` field in `lsblk -f` does **not** prove a disk is unused: it can hold a partition table, raw data, a database, or signatures that `lsblk` does not display. Run these read-only checks first:
+
+```bash
+lsblk -f /dev/vdX                  # no partitions, mountpoints or holders
+sudo wipefs -n /dev/vdX            # -n = dry run: lists signatures, erases nothing
+sudo pvs                           # device must not already be a PV
+sudo blkid /dev/vdX                # no filesystem or LVM signature
+```
+
+Then confirm the device is the one you intend (size and serial or hypervisor disk assignment) and that it is not used by anything else. If any check shows existing data or signatures, stop and investigate. Only then:
 
 ```bash
 sudo pvcreate /dev/vdX

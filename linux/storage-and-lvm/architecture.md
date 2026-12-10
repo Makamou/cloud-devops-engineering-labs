@@ -1,6 +1,6 @@
 # Architecture — vg_training storage stack
 
-Layers, bottom to top, as of the final verified state (2026-12-09).
+Layers, top to bottom, as of the final verified state (2026-12-09).
 
 ```mermaid
 flowchart TB

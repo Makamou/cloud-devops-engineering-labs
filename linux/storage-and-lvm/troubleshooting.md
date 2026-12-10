@@ -8,7 +8,7 @@ Symptom: writes fail with "No space left on device"; `df -hT` shows ~100% use.
 
 ```bash
 df -hT /mnt/lvm-training
-sudo du -xh --max-depth=1 /mnt/lvm-training | sort -h
+sudo du -xh --max-depth=1 /mnt/lvm-training | sort -hr
 sudo lsof +L1 /mnt/lvm-training    # deleted files still held open
 ```
 
@@ -42,7 +42,7 @@ Symptom: the mount is missing after reboot, or boot drops to emergency mode.
 ```bash
 sudo findmnt --verify
 grep lvm-training /etc/fstab
-systemctl daemon-reload
+sudo systemctl daemon-reload
 sudo mount -a                      # test before rebooting
 ```
 
