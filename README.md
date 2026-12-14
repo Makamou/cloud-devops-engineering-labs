@@ -25,7 +25,7 @@ This work supports preparation for Cloud/DevOps and Linux administration roles. 
 | Docker | Containers | Planned |
 | Ansible | Configuration management | Planned |
 | AWS / Terraform | Infrastructure as Code | Planned |
-| CI/CD | Automated build and deployment | Planned |
+| CI/CD | [Nexus Coffee](cicd/nexus-coffee/README.md) | Technical implementation complete; instructor review pending |
 | Kubernetes | Container orchestration | Planned |
 
 *Planned topics are not claims of completed lab work.*
