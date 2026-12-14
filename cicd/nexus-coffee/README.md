@@ -105,3 +105,21 @@ troubleshooting and DevOps engineering enhancements.
 ## Engineering Report
 
 [Final CI/CD Engineering Report](docs/09-final-engineering-report.md)
+
+## Verified Evidence
+
+The following screenshots document the local Jenkins/Maven/Tomcat implementation. Intentional failure demonstrations are identified separately from the final successful pipeline.
+
+![Final successful CI/CD pipeline](evidence/screenshots/17-final-cicd-pipeline.png)
+
+| Evidence | Screenshot |
+|---|---|
+| Earlier CI/CD pipeline execution | [Pipeline](evidence/screenshots/08-cicd-pipeline.png) |
+| Archived WAR artifact | [Artifact](evidence/screenshots/09-archived-artifact.png) |
+| 12 passing JUnit tests | [Test results](evidence/screenshots/10-junit-test-results.png) |
+| Intentional quality gate failure | [Quality gate](evidence/screenshots/11-quality-gate-failure.png) |
+| Successful application order | [Application](evidence/screenshots/13-successful-order.png) |
+| Smoke tests and security verification | [Validation](evidence/screenshots/14-15-smoke-tests-security-validation.png) |
+| Intentional failure and recovery | [Rollback](evidence/screenshots/16-automated-rollback.png) |
+
+The final successful deployment is Jenkins pipeline build #9. Rollback and quality-gate failure screenshots document controlled tests, not unresolved production failures.
