@@ -1,0 +1,78 @@
+pipeline {
+    agent any
+
+    environment {
+        JAVA_HOME = '/usr/lib/jvm/java-21-openjdk'
+        PATH = "${JAVA_HOME}/bin:${env.PATH}"
+    }
+
+    options {
+        timestamps()
+        disableConcurrentBuilds()
+        timeout(time: 10, unit: 'MINUTES')
+    }
+
+    stages {
+        stage('Checkout') {
+            steps {
+                deleteDir()
+
+                sh '''
+                    git clone \
+                      --branch enhancement/unit-testing \
+                      /opt/nexus-coffee-git/nexus-coffee.git .
+
+                    git rev-parse HEAD
+
+                    test "$(git rev-parse HEAD)" = \
+                      "82180c87553650c3ce77e96a065602f9d80e73f3"
+                '''
+            }
+        }
+
+        stage('Validate Environment') {
+            steps {
+                sh 'java -version'
+                sh 'mvn -version'
+                sh 'mvn -version | grep -E "Java version: 21([.]|,)"'
+            }
+        }
+
+        stage('Unit Tests') {
+            steps {
+                sh 'mvn -B clean test -DfailIfNoTests=true'
+            }
+            post {
+                always {
+                    junit 'target/surefire-reports/TEST-*.xml'
+                }
+            }
+        }
+
+        stage('Package WAR') {
+            steps {
+                sh 'mvn -B package -DskipTests'
+            }
+        }
+
+        stage('Verify Artifact') {
+            steps {
+                sh 'test -s target/nexus-coffee.war'
+                sh 'ls -lh target/nexus-coffee.war'
+                sh 'sha256sum target/nexus-coffee.war'
+
+                archiveArtifacts artifacts: 'target/*.war',
+                    fingerprint: true
+            }
+        }
+    }
+
+    post {
+        success {
+            echo 'QUALITY GATE PASSED'
+        }
+        failure {
+            echo 'QUALITY GATE FAILED'
+        }
+    }
+}

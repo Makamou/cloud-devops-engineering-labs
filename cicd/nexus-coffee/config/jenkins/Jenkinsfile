@@ -1,0 +1,248 @@
+
+pipeline {
+    agent any
+
+    parameters {
+        choice(
+            name: 'TEST_SCENARIO',
+            choices: [
+                'NORMAL',
+                'UNIT_TEST_FAILURE',
+                'ROLLBACK_TEST'
+            ],
+            description: 'Controlled lab validation scenario'
+        )
+    }
+
+    environment {
+        JAVA_HOME = '/usr/lib/jvm/java-21-openjdk'
+        PATH = "${JAVA_HOME}/bin:${env.PATH}"
+        TOMCAT_URL = 'http://127.0.0.1:8080'
+        APP_URL = "${TOMCAT_URL}/nexus-coffee"
+        RECOVERY_WAR = '/opt/nexus-coffee-recovery/known-good.war'
+        RECOVERY_SHA = 'a098ce0e74045e815d640c61e9cd14dd2859880b14d4701d5fe530294259a8b3'
+    }
+
+    options {
+        timestamps()
+        disableConcurrentBuilds()
+        timeout(time: 10, unit: 'MINUTES')
+    }
+
+    stages {
+        stage('Checkout') {
+            steps {
+                deleteDir()
+
+                sh '''
+                    git clone \
+                      --branch enhancement/unit-testing \
+                      /opt/nexus-coffee-git/nexus-coffee.git .
+
+                    git rev-parse HEAD
+
+                    test "$(git rev-parse HEAD)" = \
+                      "82180c87553650c3ce77e96a065602f9d80e73f3"
+                '''
+            }
+        }
+
+        stage('Validate Environment') {
+            steps {
+                sh 'java -version'
+                sh 'mvn -version'
+                sh 'mvn -version | grep -E "Java version: 21([.]|,)"'
+            }
+        }
+
+        stage('Unit Tests') {
+            steps {
+                script {
+                    if (params.TEST_SCENARIO == 'UNIT_TEST_FAILURE') {
+                        sh '''
+                            printf '%s\\n' \
+                              'package academy.nit.coffee;' \
+                              'import org.junit.jupiter.api.Test;' \
+                              'import static org.junit.jupiter.api.Assertions.fail;' \
+                              'class QualityGateFailureTest {' \
+                              '  @Test void intentionalFailure() {' \
+                              '    fail("Intentional quality gate validation");' \
+                              '  }' \
+                              '}' \
+                              > src/test/java/academy/nit/coffee/QualityGateFailureTest.java
+                        '''
+                    }
+                }
+
+                sh 'mvn -B clean test -DfailIfNoTests=true'
+            }
+
+            post {
+                always {
+                    junit 'target/surefire-reports/TEST-*.xml'
+                }
+            }
+        }
+
+        stage('Package WAR') {
+            steps {
+                sh 'mvn -B package -DskipTests'
+            }
+        }
+
+        stage('Verify Artifact') {
+            steps {
+                sh '''
+                    test -s target/nexus-coffee.war
+                    ls -lh target/nexus-coffee.war
+                    sha256sum target/nexus-coffee.war
+                '''
+
+                archiveArtifacts artifacts: 'target/*.war',
+                    fingerprint: true
+            }
+        }
+
+        stage('Verify Recovery Artifact') {
+            steps {
+                sh '''
+                    test -r "$RECOVERY_WAR"
+                    test ! -w "$RECOVERY_WAR"
+
+                    printf '%s  %s\\n' \
+                      "$RECOVERY_SHA" "$RECOVERY_WAR" \
+                      | sha256sum -c -
+
+                    echo "RECOVERY ARTIFACT VERIFIED"
+                '''
+            }
+        }
+
+        stage('Verify Tomcat Access') {
+            steps {
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: 'nexus-tomcat-deploy',
+                        usernameVariable: 'TOMCAT_USER',
+                        passwordVariable: 'TOMCAT_PASSWORD'
+                    )
+                ]) {
+                    sh '''
+                        set +x
+
+                        curl -fsS --max-time 15 \
+                          --user "$TOMCAT_USER:$TOMCAT_PASSWORD" \
+                          "$TOMCAT_URL/manager/text/list" \
+                          > manager-response.txt
+
+                        grep '^OK -' manager-response.txt
+                    '''
+                }
+            }
+        }
+
+        stage('Deploy and Validate') {
+            steps {
+                script {
+                    try {
+                        deployWar('target/nexus-coffee.war')
+
+                        smokeTests()
+
+                        if (params.TEST_SCENARIO == 'ROLLBACK_TEST') {
+                            error('Intentional post-deployment failure')
+                        }
+
+                        echo 'DEPLOYMENT VALIDATED'
+
+                    } catch (Exception deploymentError) {
+                        echo 'DEPLOYMENT VALIDATION FAILED'
+                        echo 'STARTING AUTOMATED ROLLBACK'
+
+                        try {
+                            sh '''
+                                printf '%s  %s\\n' \
+                                  "$RECOVERY_SHA" "$RECOVERY_WAR" \
+                                  | sha256sum -c -
+                            '''
+
+                            deployWar(env.RECOVERY_WAR)
+
+                            smokeTests()
+
+                            echo 'ROLLBACK COMPLETED SUCCESSFULLY'
+
+                        } catch (Exception rollbackError) {
+                            error('ROLLBACK FAILED - ADMINISTRATOR ACTION REQUIRED')
+                        }
+
+                        error('NEW RELEASE FAILED - KNOWN-GOOD RELEASE RESTORED')
+                    }
+                }
+            }
+        }
+    }
+
+    post {
+        success {
+            echo 'QUALITY GATE PASSED'
+            echo 'CI/CD PIPELINE COMPLETED SUCCESSFULLY'
+        }
+
+        failure {
+            echo 'PIPELINE FAILED - REVIEW CONSOLE OUTPUT'
+        }
+    }
+}
+
+def deployWar(String warPath) {
+    withEnv(["DEPLOY_WAR=${warPath}"]) {
+        withCredentials([
+            usernamePassword(
+                credentialsId: 'nexus-tomcat-deploy',
+                usernameVariable: 'TOMCAT_USER',
+                passwordVariable: 'TOMCAT_PASSWORD'
+            )
+        ]) {
+            sh '''
+                set +x
+
+                curl -fsS --max-time 120 \
+                  --user "$TOMCAT_USER:$TOMCAT_PASSWORD" \
+                  --upload-file "$DEPLOY_WAR" \
+                  "$TOMCAT_URL/manager/text/deploy?path=/nexus-coffee&update=true" \
+                  > deploy-response.txt
+
+                cat deploy-response.txt
+                grep '^OK -' deploy-response.txt
+            '''
+        }
+    }
+}
+
+def smokeTests() {
+    retry(3) {
+        sh '''
+            curl -fsS --max-time 10 \
+              "$APP_URL/" > frontend-response.html
+
+            grep -F 'Nexus Coffee | Student Demo' \
+              frontend-response.html
+
+            curl -fsS --max-time 10 \
+              -d 'drink=Latte&quantity=2' \
+              "$APP_URL/order" > order-response.json
+
+            grep -F '"totalCents":900' order-response.json
+
+            STATUS=$(curl -sS --max-time 10 \
+              -o /dev/null -w '%{http_code}' \
+              -d 'drink=Latte&quantity=0' \
+              "$APP_URL/order")
+
+            test "$STATUS" = "400"
+
+            echo "ALL SMOKE TESTS PASSED"
+        '''
+    }
+}
